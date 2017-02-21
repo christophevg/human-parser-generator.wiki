@@ -1,1 +1,1 @@
-* [Tutorial: MiniJava](Tutorial: MiniJava)
+* [Tutorial: MiniJava](Tutorial-MiniJava)
