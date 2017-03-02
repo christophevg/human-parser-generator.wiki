@@ -198,3 +198,112 @@ new Grammar() {
   }
 }
 ```
+
+# Lists
+
+Comma-(or whatever other string)-separated lists are sometimes a bit of a pain in BNF. The most normal way of writing them would be something like:
+
+```ebnf
+grammar       = { statement } ;
+statement     = process ;
+process       = "PROCESS" argument-list ;
+argument-list = argument [ _ @ "," argument-list ] ;
+argument      = ? /(\w+)/ ? ;
+```
+
+This would parse this example input ...
+
+```
+PROCESS a
+PROCESS a, b
+PROCESS a, b, c
+```
+
+... to ...
+
+```csharp
+new Grammar() {
+  Statements = new List<ArgumentList>() {
+    new ArgumentList() {
+      Argument = "a",
+      NextArgumentList = null
+    },new ArgumentList() {
+      Argument = "a",
+      NextArgumentList = new ArgumentList() {
+        Argument = "b",
+        NextArgumentList = null
+      }
+    },new ArgumentList() {
+      Argument = "a",
+      NextArgumentList = new ArgumentList() {
+        Argument = "b",
+        NextArgumentList = new ArgumentList() {
+          Argument = "c",
+          NextArgumentList = null
+        }
+      }
+    }
+  }
+}
+```
+
+We already know we can clean that up a bit using name annotations.
+
+In EBNF, we can rewrite that a bit and partially remove the recursive data structure to a _first_ argument and _more_ arguments:
+
+```ebnf
+grammar       = { statement } ;
+statement     = process ;
+process       = "PROCESS" first @ argument { "," more @ argument } ;
+argument      = ? /(\w+)/ ? ;
+```
+
+Which produces the following AST:
+
+```csharp
+new Grammar() {
+  Statements = new List<Process>() {
+    new Process() {
+      First = "a",
+      Mores = new List<string>() {}
+    },new Process() {
+      First = "a",
+      Mores = new List<string>() { b }
+    },new Process() {
+      First = "a",
+      Mores = new List<string>() { b, c }
+    }
+  }
+}
+```
+
+Now, here we have already redesigned the grammar _too_ much. By adding the name annotations, to get nice property names, `First` and `More_s_`, we have undermined an implicitly supported grammar refactoring implemented by the Human Parser Generator.
+
+Removing the name annotations:
+
+```ebnf
+grammar       = { statement } ;
+statement     = process ;
+process       = "PROCESS" argument { "," argument } ;
+argument      = ? /(\w+)/ ? ;
+```
+
+actually produces and AST like this:
+
+```csharp
+new Grammar() {
+  Statements = new List<Process>() {
+    new Process() {
+      Arguments = new List<string>() { a }
+    },new Process() {
+      Arguments = new List<string>() { a, b }
+    },new Process() {
+      Arguments = new List<string>() { a, b, c }
+    }
+  }
+}
+```
+
+And isn't that what we wanted all along? ;-)
+
+HPG looks for grammar patterns of the form `entity { "..." entity }`, removes the property for the former and redirects the parsing of that part to the property for the latter. And the string doesn't have to be a colon/comma `,` but can be anything separating the list items.
