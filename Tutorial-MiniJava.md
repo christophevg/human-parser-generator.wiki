@@ -608,5 +608,235 @@ list-type                = integer-type "[" "]";
 complex-type             = type @ identifier ;
 ```
 
-To be continued ...
+The resulting grammar can be found in the [MiniJava example folder](https://github.com/christophevg/human-parser-generator/blob/master/example/mini-java/mini-java.polymorph.bnf).
 
+#### Suppressing Properties
+
+Now let's get back to the addition I made earlier to the `print-statement`: `[ "nl" ]`.
+
+Normally, string literals in a rule are just tools for the parser to match a rule based on certain keywords or syntactic sugar. But when such strings are optional, the parser wants to provide this information to the user and the generator will create boolean properties of the form `has<String>`. This is what happens here, and it allows us to create a second property on `print-statement`.
+
+But, as we look at the current AST, there are more instances of this pattern that we don't want in our clean AST object model. Luckily, HPG provides a conventional mechanism to suppress the creation of properties: the underscore (`_`) name.
+
+We've already seen that we can use annotations to change the name of terminal/properties. If we use an underscore for the name in the annotation, the generator will _not_ generate a property for that terminal.
+
+Let's try that. The current AST contains `HasCommas`, which tracks the presence of commas separating the arguments of the `method-call-expression`:
+
+```csharp
+new Program() {
+  MainClass = new MainClass() {
+    ClassName = "Factorial",
+    Args = "a",
+    Statement = new PrintStatement() {
+      HasLn = True,
+      Expression = new MethodCallExpression() {
+        Object = new ConstructorExpression() {
+          Size = null,
+          ClassName = "Fac"
+        },
+        Identifier = "ComputeFac",
+        HasCommas = new List<bool>() {},
+        Arguments = new List<Expression>() {
+          new IntegerExpression() {
+            Value = "10"
+          }
+...  
+```
+
+We can now suppress this property with a name annotation: `_ @ ","`.
+
+Other redundant properties that can be suppressed this way are : `HasExtends` and `HasOpenSquareBracket` and `HasCloseSquareBracket`.
+
+Another instance of this can be found in the definition of `additive-expression`:
+
+```ebnf
+additive-expression = lhs @ non-additive-expression [ "+" | "-" ] rhs @ non-times-expression ;
+```
+
+This produces `HasPlus` and `HasDash`, while we would like to have the operator:
+
+```ebnf
+additive-expression = lhs @ non-additive-expression operator @ addition-operator rhs @ non-times-expression ;
+
+addition-operator   = ? /(\+|-)/ ? ;
+```
+
+The resulting grammar can be found in the [MiniJava example folder](https://github.com/christophevg/human-parser-generator/blob/master/example/mini-java/mini-java.suppressed.bnf).
+
+#### List Pattern
+
+So far, the generator has been helping us without use noticing it. The following rule isn't generated in the same way as we've seen so far:
+
+```ebnf
+method-call-expression   = object @ non-postfix-expression "." identifier
+                           "(" [ argument @ expression { _ @ "," argument @ expression } ] ")" ;
+```
+
+The arguments of the method call are constructed using an optional part and a nested repetition part. Normally we would expect that the generator would generate separate properties with an index, but that's not the case. The generator recognises the [List pattern](Patterns) and rewrites it into an actual list:
+
+```csharp
+Expression = new MethodCallExpression() {
+  Object = new ConstructorExpression() {
+    Size = null,
+    ClassName = "Fac"
+  },
+  Identifier = "ComputeFac",
+  Arguments = new List<Expression>() {
+    new IntegerExpression() {
+      Value = "10"
+    }
+  }
+}
+```
+
+There is another instance of such a list, but it doesn't adhere to the pattern well enough for the generator to recognise it and rewrite it:
+
+```ebnf
+method-declaration = "public" return-type @ type method-name @ identifier
+                     "(" [ type identifier { _ @ "," type identifier } ] ")" "{"
+                       { var-declaration }
+                       { statement }
+                       "return" returns @ expression ";"
+                     "}" ;
+```
+
+The combination of `type` and `identifier` is _too complex_, and this shows in the AST:
+
+```csharp
+new MethodDeclaration() {
+  ReturnType = new IntegerType() { },
+  MethodName = "ComputeFac",
+  Type0 = new IntegerType() { },
+  Identifier0 = "num",
+  Type1s = new List<Type>() {},
+  Identifier1s = new List<string>() {},
+  VarDeclarations = // ... ,
+  Statements = // ... ,
+  Returns = new IdentifierExpression() {
+    Name = "num_aux"
+  }
+}
+```
+
+If we refactor the rule to look like this:
+
+```ebnf
+method-declaration = "public" return-type @ type method-name @ identifier
+                     "(" [ parameter { _ @ "," parameter } ] ")" "{"
+                       { var-declaration }
+                       { statement }
+                       "return" returns @ expression ";"
+                     "}" ;
+
+parameter          = type identifier ;
+```
+
+This turns the previous `method-declaration` into:
+
+```csharp
+new MethodDeclaration() {
+  ReturnType = new IntegerType() { },
+  MethodName = "ComputeFac",
+  Parameters = new List<Parameter>() {
+    new Parameter() {
+      Type = new IntegerType() { },
+	   Identifier = "num"
+	 }
+  },
+  VarDeclarations = // ... ,
+  Statements = // ... ,
+  Returns = new IdentifierExpression() {
+    Name = "num_aux"
+  }
+}
+```		          
+The resulting grammar can be found in the [MiniJava example folder](https://github.com/christophevg/human-parser-generator/blob/master/example/mini-java/mini-java.bnf).
+
+#### The (Final) AST
+
+All this refactoring now results in the following AST object model for the given example:
+
+```csharp
+new Program() {
+  MainClass = new MainClass() {
+    ClassName = "Factorial",
+    Args = "a",
+    Statement = new PrintStatement() {
+      HasLn = True,
+      Expression = new MethodCallExpression() {
+        Object = new ConstructorExpression() {
+          Size = null,
+          ClassName = "Fac"
+        },
+        Identifier = "ComputeFac",
+        Arguments = new List<Expression>() {
+          new IntegerExpression() { Value = "10" }
+        }
+      }
+    }
+  },
+  ClassDeclarations = new List<ClassDeclaration>() {
+    new ClassDeclaration() {
+      ClassName = "Fac",
+      Extends = null,
+      VarDeclarations = new List<VarDeclaration>() {},
+      MethodDeclarations = new List<MethodDeclaration>() {
+        new MethodDeclaration() {
+          ReturnType = new IntegerType() {},
+          MethodName = "ComputeFac",
+          Parameters = new List<Parameter>() {
+            new Parameter() {
+              Type = new IntegerType() {},
+              Identifier = "num"
+            }
+          },
+          VarDeclarations = new List<VarDeclaration>() {
+            new VarDeclaration() {
+              Type = new IntegerType() {},
+              Identifier = "num_aux"
+            }
+          },
+          Statements = new List<Statement>() {
+            new IfStatement() {
+              Condition = new LessThanExpression() {
+                Lhs = new IdentifierExpression() { Name = "num"},
+                Rhs = new IntegerExpression() { Value = "1" }
+              },
+              TrueStatement = new AssignmentStatement() {
+                Variable = "num_aux",
+                Index = null,
+                Expression = new IntegerExpression() { Value = "1" }
+              },
+              FalseStatement = new AssignmentStatement() {
+                Variable = "num_aux",
+                Index = null,
+                Expression = new TimesExpression() {
+                  Lhs = new IdentifierExpression() { Name = "num"},
+                  Rhs = new GroupExpression() {
+                    Expression = new MethodCallExpression() {
+                      Object = new ThisExpression() { },
+                      Identifier = "ComputeFac",
+                      Arguments = new List<Expression>() {
+                        new AdditiveExpression() {
+                          Lhs = new IdentifierExpression() { Name = "num"},
+                          Operator = "-",
+                          Rhs = new IntegerExpression() { Value = "1" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          Returns = new IdentifierExpression() { Name = "num_aux" }
+        }
+      }
+    }
+  }
+}
+```
+
+And although some names or constructions might be modelled differently, this example shows how some often encountered patterns in grammar design can be constructed in the right way for HPG to produce a reasonable human parser that produces a reasonable human AST.
+
+Have fun!
