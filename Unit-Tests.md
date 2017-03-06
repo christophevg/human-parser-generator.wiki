@@ -8,7 +8,7 @@ Copyright (C) 2005-2013 Various Mono authors
 
 Build started 3/6/2017 12:16:13 PM.
 __________________________________________________
-Project "/Users/xtof/Workspace/2know/bellekens/cobol-copybook-parser/human-parser-generator/hpg.csproj" (RunTests target(s)):
+Project "/Users/xtof/Workspace/human-parser-generator/hpg.csproj" (RunTests target(s)):
 	Target Gen0Parser:
 		Tool /Library/Frameworks/Mono.framework/Versions/4.6.2/lib/mono/4.5/mcs.exe execution started with arguments:  /debug+ /out:bin/Debug/hpg.gen0.exe generator/parsable.cs generator/generator.cs generator/factory.cs generator/emitter.csharp.cs generator/emitter.bnf.cs generator/format.csharp.cs generator/AssemblyInfo.cs generator/grammar.cs generator/bootstrap.cs /target:exe
 	Target Gen1Source:
@@ -22,7 +22,7 @@ Project "/Users/xtof/Workspace/2know/bellekens/cobol-copybook-parser/human-parse
 		Executing: nunit-console -nologo bin/Debug/test.dll
 		.................................
 		Tests run: 33, Failures: 0, Not run: 0, Time: 0.401 seconds
-Done building project "/Users/xtof/Workspace/2know/bellekens/cobol-copybook-parser/human-parser-generator/hpg.csproj".
+Done building project "/Users/xtof/Workspace/human-parser-generator/hpg.csproj".
 
 Build succeeded.
 	 0 Warning(s)
