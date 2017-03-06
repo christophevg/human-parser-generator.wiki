@@ -1,0 +1,57 @@
+The grammar for the Human Parser Generator EBNF-like notation looks like this:
+
+```ebnf
+(* Human Parser Generator grammar *)
+
+grammar                     = { rule } ;
+
+rule                        = [ _ @ "<" ] identifier [ _ @ ">" ]
+                              ( _ @ "::=" | _ @ "=" )
+                              expression
+                              ( _ @ ";" | _ @ "." )
+                            ;
+
+expression                  = alternatives-expression
+                            | non-alternatives-expression
+                            ;
+
+alternatives-expression     = non-alternatives-expression "|" expression ;
+
+non-alternatives-expression = sequential-expression
+                            | atomic-expression
+                            ; 
+
+sequential-expression       = atomic-expression [ _ @ "," ] non-alternatives-expression ;
+
+atomic-expression           = nested-expression
+                            | terminal-expression
+                            ;
+
+nested-expression           = optional-expression
+                            | repetition-expression
+                            | group-expression
+                            ;
+
+optional-expression         = "[" expression "]" ;
+repetition-expression       = "{" expression "}" ;
+group-expression            = "(" expression ")" ;
+
+terminal-expression         = identifier-expression
+                              | string-expression
+                              | extractor-expression
+                              ;
+
+identifier-expression       = [ name ] [ _ @ "<" ] identifier [ _ @ ">" ] ;
+string-expression           = [ name ] string ;
+extractor-expression        = [ name ] "?" "/" pattern "/" "?" ;
+
+name                        = identifier "@" ;
+
+identifier                  = ? /([A-Za-z_][A-Za-z0-9-_]*)/ ? ;
+string                      = ? /"([^"]*)"|^'([^']*)'/ ? ;
+pattern                     = ? /(.*?)(?<keep>/\s*\?)/ ? ;
+
+_                           = ? /\(\*.*?\*\)/ ? ;
+```
+
+> Check the [repository's version of `hpg.bnf`](https://github.com/christophevg/human-parser-generator/blob/master/generator/hpg.bnf) for the latest version.
